@@ -120,15 +120,29 @@ body {
   
   .btn-outline {
     @apply bg-transparent border-[var(--rpg-brown)] text-[var(--rpg-beige)];
-    @apply hover:bg-[var(--rpg-dark-brown)]/50;
+    transition: background-color 0.2s ease;
+  }
+  
+  .btn-outline:hover {
+    background-color: color-mix(in srgb, var(--rpg-dark-brown) 50%, transparent);
   }
 
   /* Global input styles - Retro RPG theme */
   .input {
-    @apply block w-full px-3 py-2 text-[var(--foreground)] placeholder-[var(--rpg-beige)]/50;
+    @apply block w-full px-3 py-2 text-[var(--foreground)];
     @apply bg-[var(--rpg-dark-brown)] border-2 border-[var(--rpg-brown)];
-    @apply focus:border-[var(--rpg-green)] focus:outline-none focus:ring-2 focus:ring-[var(--rpg-green)]/20;
+    @apply focus:border-[var(--rpg-green)] focus:outline-none focus:ring-2;
     @apply shadow-[inset_0_2px_4px_var(--rpg-shadow)];
+    color: var(--foreground);
+  }
+  
+  .input::placeholder {
+    color: color-mix(in srgb, var(--rpg-beige) 50%, transparent);
+  }
+  
+  .input:focus {
+    box-shadow: inset 0 2px 4px var(--rpg-shadow);
+    ring-color: color-mix(in srgb, var(--rpg-green) 20%, transparent);
   }
 
   /* Global loading spinner - Retro RPG theme */
@@ -147,7 +161,7 @@ body {
 
   /* Retro RPG Text Styles */
   .rpg-title {
-    @apply text-[var(--rpg-gold)] font-bold text-shadow-[0_2px_4px_var(--rpg-shadow)];
+    @apply text-[var(--rpg-gold)] font-bold;
     text-shadow: 0 2px 4px var(--rpg-shadow), 0 0 8px rgba(212, 175, 55, 0.3);
   }
 
