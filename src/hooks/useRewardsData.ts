@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAccount } from 'wagmi';
 import { formatEther } from 'viem';
-import { useNextGroupId, useGetGroupSummary, useGetParticipant, useGetGroupState, GroupState, ParticipantStatus } from './useFocusStaking';
+import { useNextGroupId, GroupState } from './useFocusStaking';
 
 interface SessionHistoryEntry {
   id: string;
@@ -12,33 +12,16 @@ interface SessionHistoryEntry {
   date: Date;
 }
 
-interface RewardData {
-  stakeReturns: number;
-  groupBonuses: number;
-  totalEarnings: number;
-  sessionHistory: SessionHistoryEntry[];
-}
+
 
 /**
  * Hook to fetch user's rewards data from completed focus sessions
  */
 export function useRewardsData() {
   const { address } = useAccount();
-  const { nextGroupId, isLoading: groupIdLoading } = useNextGroupId();
+  const { isLoading: groupIdLoading } = useNextGroupId();
 
-  // Get all group IDs to check
-  const groupIds = useMemo(() => {
-    if (!nextGroupId) return [];
-    return Array.from({ length: Number(nextGroupId) }, (_, i) => BigInt(i));
-  }, [nextGroupId]);
 
-  // For now, return empty data to avoid hooks in loops
-  // In production, you'd implement proper event-based tracking
-  const groupData: Array<{
-    groupId: bigint;
-    summary: { groupSummary: any; isLoading: boolean };
-    state: { groupState: GroupState; isLoading: boolean };
-  }> = [];
 
   // Calculate rewards data
   const rewardData = useMemo(() => {
@@ -54,6 +37,14 @@ export function useRewardsData() {
     let totalStakeReturns = 0;
     let totalGroupBonuses = 0;
     const sessionHistory: SessionHistoryEntry[] = [];
+
+    // For now, return empty data to avoid hooks in loops
+    // In production, you'd implement proper event-based tracking
+    const groupData: Array<{
+      groupId: bigint;
+      summary: { groupSummary: { stakeAmount: bigint; totalCompleted: bigint; joinedCount: bigint; startTimestamp: bigint }; isLoading: boolean };
+      state: { groupState: GroupState; isLoading: boolean };
+    }> = [];
 
     groupData.forEach(({ groupId, summary, state }) => {
       const { groupSummary } = summary;
@@ -93,7 +84,7 @@ export function useRewardsData() {
       totalEarnings: totalStakeReturns + totalGroupBonuses,
       sessionHistory: sessionHistory.sort((a, b) => b.date.getTime() - a.date.getTime()),
     };
-  }, [address, groupIdLoading, groupData]);
+  }, [address, groupIdLoading]);
 
   const isLoading = groupIdLoading;
 

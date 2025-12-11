@@ -10,7 +10,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
     return NextResponse.json(session);
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to fetch session' }, { status: 500 });
   }
 }
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
     return NextResponse.json(session);
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to join session' }, { status: 500 });
   }
 }
@@ -46,7 +46,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
     return NextResponse.json(session);
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to update session' }, { status: 500 });
   }
 }
@@ -59,7 +59,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
     return NextResponse.json({ message: 'Session deleted' });
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to delete session' }, { status: 500 });
   }
 }

@@ -83,7 +83,7 @@ export function UserSessionTracker() {
           Track Session
         </Button>
         <p className="rpg-text text-sm opacity-70 text-center">
-          Enter the ID of a group you've joined to track your active session
+          Enter the ID of a group you&apos;ve joined to track your active session
         </p>
       </CardContent>
     </Card>

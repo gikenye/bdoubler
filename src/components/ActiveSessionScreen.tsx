@@ -1,11 +1,5 @@
 import { useState } from "react";
-import { Card } from "./ui/card";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
-import { Input } from "./ui/input";
-import { Progress } from "./ui/progress";
 import { ScrollArea } from "./ui/scroll-area";
-import { Avatar, AvatarFallback } from "./ui/avatar";
 import { 
   ArrowLeft,
   Users, 
@@ -22,7 +16,7 @@ import {
 } from "lucide-react";
 
 interface ActiveSessionScreenProps {
-  onBack: () => void;
+  _onBack: () => void;
 }
 
 interface ChatMessage {
@@ -35,7 +29,7 @@ interface ChatMessage {
   responses?: number;
 }
 
-export function ActiveSessionScreen({ onBack }: ActiveSessionScreenProps) {
+export function ActiveSessionScreen({ _onBack: onBack }: ActiveSessionScreenProps) {
   const [micOn, setMicOn] = useState(false);
   const [videoOn, setVideoOn] = useState(false);
   const [message, setMessage] = useState("");

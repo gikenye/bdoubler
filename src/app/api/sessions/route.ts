@@ -7,7 +7,7 @@ export async function GET() {
   try {
     const sessions = await getAllSessions();
     return NextResponse.json(sessions);
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to fetch sessions' }, { status: 500 });
   }
 }
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     };
     await createSession(session);
     return NextResponse.json(session, { status: 201 });
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to create session' }, { status: 500 });
   }
 }

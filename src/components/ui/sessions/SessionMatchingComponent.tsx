@@ -1,27 +1,18 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { useAccount } from "wagmi";
+import { useEffect, useState } from "react";
+import { useAccount, useWriteContract, useWaitForTransactionReceipt, type BaseError } from "wagmi";
 import { useMiniApp } from "@neynar/react";
-import { formatEther } from "viem";
-import { Card, CardContent, CardHeader, CardTitle } from "../card";
-import { Badge } from "../badge";
 import { Button } from "../button";
 import { Input } from "../input";
 import { Label } from "../label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../dialog";
 import { parseEther } from "viem";
-import { useNeynarUser } from "../../../hooks/useNeynarUser";
+import FocusStakingABI from '../../../../FocusStaking.abi.json';
 import { sendMiniAppNotification } from "../../../lib/notifs";
 import { 
   useNextGroupId, 
-  useGetGroupSummary, 
-  useGetGroupState, 
-  useUserParticipation,
-  useStartSession,
-  useCreateGroup,
-  TokenType,
-  GroupState 
+  TokenType
 } from "../../../hooks/useFocusStaking";
 import { UserSessionTracker } from './UserSessionTracker';
 
@@ -41,38 +32,32 @@ import { UserSessionTracker } from './UserSessionTracker';
 export function SessionMatchingComponent() {
   const { address } = useAccount();
   const { context } = useMiniApp();
-  const { user: neynarUser } = useNeynarUser({ user: { fid: context?.user?.fid } });
   const [matchedUsers, setMatchedUsers] = useState<Array<{ fid: number; username: string }>>([]);
   
-  const { nextGroupId, isLoading: groupIdLoading } = useNextGroupId();
-  const { startSession, isPending: isStarting, isConfirmed: startConfirmed } = useStartSession();
-  const { createGroup, isPending: isCreating, isConfirmed: createConfirmed } = useCreateGroup();
+  const { isLoading: groupIdLoading } = useNextGroupId();
+  
+  // Direct contract interaction for creating groups
+  const { data: createHash, writeContract: createGroup, isPending: isCreating, error: createError } = useWriteContract();
+  const { isLoading: isCreateConfirming, isSuccess: createConfirmed } = useWaitForTransactionReceipt({ hash: createHash });
+  
+  // Direct contract interaction for joining groups
+  const { data: joinHash, writeContract: joinGroup, isPending: isJoining, error: joinError } = useWriteContract();
+  const { isLoading: isJoinConfirming, isSuccess: joinConfirmed } = useWaitForTransactionReceipt({ hash: joinHash });
   
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [stakeAmount, setStakeAmount] = useState("");
   const [maxParticipants, setMaxParticipants] = useState("");
   const [sessionDuration, setSessionDuration] = useState("");
   const [maxInactivity, setMaxInactivity] = useState("");
+  const [joinGroupId, setJoinGroupId] = useState("");
+  const [joinStakeAmount, setJoinStakeAmount] = useState("");
+  
+  // Contract configuration
+  const CONTRACT_ADDRESS = "0xbF5fE6f5547Bbf7b88D8f4371c80A7784CeE12fa" as `0x${string}`;
+  const CELO_TOKEN_ADDRESS = "0x99b021A27A9C3029C1df56D5967972cB191c95B" as `0x${string}`;
 
-  // Get all group IDs to check
-  const groupIds = useMemo(() => {
-    if (!nextGroupId) return [];
-    return Array.from({ length: Number(nextGroupId) }, (_, i) => BigInt(i));
-  }, [nextGroupId]);
 
-  // For now, we'll show a simplified view without checking all groups
-  // In a production app, you'd want to implement proper participant tracking
-  const userGroups: Array<{
-    groupId: bigint;
-    summary: any;
-    state: GroupState;
-    isParticipant: boolean;
-  }> = [];
-
-  // Separate groups by state
-  const waitingGroups = userGroups.filter(g => g.state === GroupState.CREATED);
-  const activeGroups = userGroups.filter(g => g.state === GroupState.STARTED);
-  const completedGroups = userGroups.filter(g => g.state === GroupState.FINALIZED);
 
   // Fetch best friends for matching
   useEffect(() => {
@@ -89,56 +74,85 @@ export function SessionMatchingComponent() {
   }, [context?.user?.fid]);
 
   // Handle creating a session
-  const handleCreateSession = async () => {
+  const handleCreateSession = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     if (!address || !stakeAmount || !maxParticipants || !sessionDuration || !maxInactivity) return;
     
-    try {
-      const stakeAmountWei = parseEther(stakeAmount);
-      const maxSize = BigInt(maxParticipants);
-      const duration = BigInt(sessionDuration) * 60n; // Convert minutes to seconds
-      const inactivity = BigInt(maxInactivity);
-      
-      await createGroup(
-        TokenType.NATIVE,
-        "0x0000000000000000000000000000000000000000" as `0x${string}`,
-        stakeAmountWei,
-        maxSize,
-        duration,
-        inactivity
-      );
-      
-      // Send notification
-      if (context?.user?.fid) {
-        await sendMiniAppNotification({
-          fid: context.user.fid,
-          title: "Session Created",
-          body: `New focus session created with ${stakeAmount} ETH stake!`,
-        });
-      }
-    } catch (error) {
-      console.error("Failed to create session:", error);
-    }
+    const stakeAmountWei = parseEther(stakeAmount);
+    const maxSize = BigInt(maxParticipants);
+    const duration = BigInt(sessionDuration) * 60n; // Convert minutes to seconds
+    const inactivity = BigInt(maxInactivity);
+    
+    createGroup({
+      address: CONTRACT_ADDRESS,
+      abi: FocusStakingABI,
+      functionName: 'createGroup',
+      args: [TokenType.ERC20, CELO_TOKEN_ADDRESS, stakeAmountWei, maxSize, duration, inactivity],
+    });
   };
 
-  // Handle starting a session
-  const handleStartSession = async (groupId: bigint) => {
-    if (!address) return;
+  // Handle joining a group with CELO deposit
+  const handleJoinGroup = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!address || !joinGroupId || !joinStakeAmount) return;
     
-    try {
-      await startSession(groupId);
-      
-      // Send notification
-      if (context?.user?.fid) {
-        await sendMiniAppNotification({
-          fid: context.user.fid,
-          title: "Session Started",
-          body: `Focus session #${groupId} has started!`,
-        });
-      }
-    } catch (error) {
-      console.error("Failed to start session:", error);
-    }
+    const stakeAmountWei = parseEther(joinStakeAmount);
+    const groupId = BigInt(joinGroupId);
+    
+    joinGroup({
+      address: CONTRACT_ADDRESS,
+      abi: FocusStakingABI,
+      functionName: 'joinGroup',
+      args: [groupId],
+      value: stakeAmountWei,
+    });
   };
+
+
+
+  // Send notification and close dialog on successful create
+  useEffect(() => {
+    if (createConfirmed) {
+      // Send notification
+      if (context?.user?.fid && stakeAmount) {
+        sendMiniAppNotification({
+          fid: context.user.fid,
+          title: "Session Created",
+          body: `New focus session created with ${stakeAmount} CELO stake!`,
+        }).catch(console.error);
+      }
+      
+      // Close dialog after a short delay to show confirmation
+      setTimeout(() => {
+        setCreateDialogOpen(false);
+        setStakeAmount("");
+        setMaxParticipants("");
+        setSessionDuration("");
+        setMaxInactivity("");
+      }, 2000);
+    }
+  }, [createConfirmed, context?.user?.fid, stakeAmount]);
+
+  // Send notification and close dialog on successful join
+  useEffect(() => {
+    if (joinConfirmed) {
+      // Send notification
+      if (context?.user?.fid && joinGroupId) {
+        sendMiniAppNotification({
+          fid: context.user.fid,
+          title: "Joined Session",
+          body: `Joined focus session #${joinGroupId} with ${joinStakeAmount} CELO stake!`,
+        }).catch(console.error);
+      }
+      
+      // Close dialog after a short delay to show confirmation
+      setTimeout(() => {
+        setJoinDialogOpen(false);
+        setJoinGroupId("");
+        setJoinStakeAmount("");
+      }, 2000);
+    }
+  }, [joinConfirmed, context?.user?.fid, joinGroupId, joinStakeAmount]);
 
   if (groupIdLoading) {
     return (
@@ -152,24 +166,76 @@ export function SessionMatchingComponent() {
     );
   }
 
-  // Close dialog on successful creation
-  useMemo(() => {
-    if (createConfirmed) {
-      setCreateDialogOpen(false);
-      setStakeAmount("");
-      setMaxParticipants("");
-      setSessionDuration("");
-      setMaxInactivity("");
-    }
-  }, [createConfirmed]);
-
   return (
     <div className="rpg-window space-y-6">
       <div className="flex items-center justify-between">
         <h3 className="rpg-title text-lg font-semibold">Your Sessions</h3>
         
-        {/* Create Session Dialog */}
-        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+        <div className="flex gap-2">
+          {/* Join Group Dialog */}
+          <Dialog open={joinDialogOpen} onOpenChange={setJoinDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline">JOIN GROUP</Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Join Focus Group</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Label>Group ID</Label>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={joinGroupId}
+                    onChange={(e) => setJoinGroupId(e.target.value)}
+                  />
+                </div>
+                
+                <div>
+                  <Label>Stake Amount (CELO)</Label>
+                  <Input
+                    type="number"
+                    step="0.001"
+                    placeholder="0.001"
+                    value={joinStakeAmount}
+                    onChange={(e) => setJoinStakeAmount(e.target.value)}
+                  />
+                </div>
+                
+                <form onSubmit={handleJoinGroup}>
+                  <div className="flex gap-2 pt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setJoinDialogOpen(false)}
+                      className="flex-1"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={isJoining || isJoinConfirming || !joinGroupId || !joinStakeAmount}
+                      className="flex-1"
+                    >
+                      {isJoining ? "Confirming..." : isJoinConfirming ? "Processing..." : "Join & Deposit CELO"}
+                    </Button>
+                  </div>
+                  {joinHash && <div className="text-xs mt-2">Transaction: {joinHash}</div>}
+                  {isJoinConfirming && <div className="text-xs mt-2">Waiting for confirmation...</div>}
+                  {joinConfirmed && <div className="text-xs mt-2 text-green-600">Transaction confirmed!</div>}
+                  {joinError && (
+                    <div className="text-xs mt-2 text-red-600">
+                      Error: {(joinError as BaseError).shortMessage || joinError.message}
+                    </div>
+                  )}
+                </form>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          {/* Create Session Dialog */}
+          <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button>CREATE SESSION</Button>
           </DialogTrigger>
@@ -179,11 +245,11 @@ export function SessionMatchingComponent() {
             </DialogHeader>
             <div className="space-y-4">
               <div>
-                <Label>Stake Amount (ETH)</Label>
+                <Label>Stake Amount (CELO)</Label>
                 <Input
                   type="number"
                   step="0.001"
-                  placeholder="0.1"
+                  placeholder="0.001"
                   value={stakeAmount}
                   onChange={(e) => setStakeAmount(e.target.value)}
                 />
@@ -219,25 +285,37 @@ export function SessionMatchingComponent() {
                 />
               </div>
               
-              <div className="flex gap-2 pt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => setCreateDialogOpen(false)}
-                  className="flex-1"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleCreateSession}
-                  disabled={isCreating || !stakeAmount || !maxParticipants || !sessionDuration || !maxInactivity}
-                  className="flex-1"
-                >
-                  {isCreating ? "Creating..." : "Create"}
-                </Button>
-              </div>
+              <form onSubmit={handleCreateSession}>
+                <div className="flex gap-2 pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setCreateDialogOpen(false)}
+                    className="flex-1"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isCreating || isCreateConfirming || !address || !stakeAmount || !maxParticipants || !sessionDuration || !maxInactivity}
+                    className="flex-1"
+                  >
+                    {isCreating ? "Confirming..." : isCreateConfirming ? "Processing..." : "Create Session"}
+                  </Button>
+                </div>
+                {createHash && <div className="text-xs mt-2">Transaction: {createHash}</div>}
+                {isCreateConfirming && <div className="text-xs mt-2">Waiting for confirmation...</div>}
+                {createConfirmed && <div className="text-xs mt-2 text-green-600">Session created successfully!</div>}
+                {createError && (
+                  <div className="text-xs mt-2 text-red-600">
+                    Error: {(createError as BaseError).shortMessage || createError.message}
+                  </div>
+                )}
+              </form>
             </div>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
       </div>
 
       {/* Session Tracker */}

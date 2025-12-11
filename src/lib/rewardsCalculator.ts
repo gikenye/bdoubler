@@ -40,7 +40,7 @@ export function calculateStakeReturn(
   totalCollected: bigint,
   totalCompleted: bigint,
   participantCount: number,
-  completedCount: number
+  _completedCount: number
 ): number {
   const stakeEth = toEth(stakeAmount);
   const totalEth = toEth(totalCollected);

@@ -12,7 +12,7 @@ async function loadSessions(): Promise<Session[]> {
   try {
     const data = await fs.readFile(SESSIONS_FILE, 'utf-8');
     sessionsCache = JSON.parse(data);
-  } catch (error) {
+  } catch (_error) {
     // File doesn't exist or error, return empty array
     sessionsCache = [];
   }

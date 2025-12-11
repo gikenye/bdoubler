@@ -1,6 +1,4 @@
 'use client';
-
-import { useCallback, useState } from 'react';
 // import { useMiniApp } from '@neynar/react';
 // import { ShareButton } from '../Share';
 // import { Button } from '../Button';

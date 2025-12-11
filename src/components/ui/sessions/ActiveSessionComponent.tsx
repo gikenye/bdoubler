@@ -67,7 +67,6 @@ export function ActiveSessionComponent({
   const {
     withdraw,
     isPending: isWithdrawing,
-    isConfirmed: withdrawConfirmed,
   } = useWithdraw();
 
   // Calculate session progress
@@ -80,7 +79,7 @@ export function ActiveSessionComponent({
     const elapsed = now - startTime;
 
     return Math.min((elapsed / duration) * 100, 100);
-  }, [groupSummary, timeRemaining]);
+  }, [groupSummary]);
 
   // Update timer
   useEffect(() => {

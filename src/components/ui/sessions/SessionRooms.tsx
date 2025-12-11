@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { formatEther, parseEther } from "viem";
 import { useForm } from "react-hook-form";
-import { useAccount } from "wagmi";
+import { useAccount, useWriteContract, useWaitForTransactionReceipt, type BaseError } from "wagmi";
+import FocusStakingABI from '../../../../FocusStaking.abi.json';
 import { Card, CardContent, CardHeader, CardTitle } from "../card";
 import { Badge } from "../badge";
 import { Button } from "../button";
@@ -43,7 +44,6 @@ import {
   useGetGroupState,
   GroupState,
   useCreateGroup,
-  useJoinGroup,
   TokenType,
 } from "../../../hooks/useFocusStaking";
 
@@ -392,13 +392,12 @@ function GroupCard({
     isLoading: stateLoading,
     error: stateError,
   } = useGetGroupState(groupId);
-  const {
-    joinGroup,
-    isPending,
-    isConfirming,
-    isConfirmed,
-    error: joinError,
-  } = useJoinGroup();
+  // Direct contract interaction for joining groups
+  const { data: joinHash, writeContract: joinGroup, isPending, error: joinError } = useWriteContract();
+  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({ hash: joinHash });
+  
+  // Contract configuration
+  const CONTRACT_ADDRESS = "0xbF5fE6f5547Bbf7b88D8f4371c80A7784CeE12fa" as `0x${string}`;
 
   const isLoading = summaryLoading || stateLoading;
   const error = summaryError || stateError;
@@ -432,11 +431,14 @@ function GroupCard({
   // Handle join button click
   const handleJoin = async () => {
     if (!groupSummary || !canJoin) return;
-    try {
-      await joinGroup(groupId, groupSummary.stakeAmount);
-    } catch (err) {
-      console.error("Failed to join group:", err);
-    }
+    
+    joinGroup({
+      address: CONTRACT_ADDRESS,
+      abi: FocusStakingABI,
+      functionName: 'joinGroup',
+      args: [groupId],
+      value: groupSummary.stakeAmount,
+    });
   };
 
   // Refresh data after successful join
@@ -500,7 +502,7 @@ function GroupCard({
   // Determine message to show
   const getMessage = () => {
     if (joinError)
-      return { text: `Failed to join: ${joinError.message}`, type: "error" };
+      return { text: `Failed to join: ${(joinError as BaseError).shortMessage || joinError.message}`, type: "error" };
     if (isConfirmed)
       return { text: "Successfully joined the group!", type: "success" };
     if (!address)
@@ -547,6 +549,16 @@ function GroupCard({
         >
           {getButtonText()}
         </Button>
+        {joinHash && (
+          <div className="text-xs mt-2 text-center">
+            Transaction: {joinHash.slice(0, 10)}...{joinHash.slice(-8)}
+          </div>
+        )}
+        {isConfirming && (
+          <div className="text-xs mt-2 text-center text-blue-600">
+            Waiting for confirmation...
+          </div>
+        )}
         {message && (
           <p
             className={`text-sm text-center mt-2 ${

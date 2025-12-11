@@ -1,6 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
 import { useContractWrite, useContractRead, useWaitForTransactionReceipt } from 'wagmi';
-import { Address, parseEther } from 'viem';
+import { Address } from 'viem';
 import FocusStakingABI from '../../FocusStaking.abi.json';
 
 // Types based on the ABI
@@ -371,7 +370,6 @@ export function useIsAlive(groupId: bigint, user: Address) {
 
 // Simplified hook - just check first few participant slots
 export function useUserParticipation(groupId: bigint, userAddress: Address) {
-  const { groupSummary } = useGetGroupSummary(groupId);
   
   // Check up to 10 participant slots (most groups won't be larger)
   const participant0 = useGetParticipant(groupId, 0n);
@@ -415,25 +413,9 @@ export function getFocusStakingConfig() {
   return contractConfig;
 }
 
-// Utility hook to get user's groups
-export function useUserGroups(userAddress: Address) {
-  const { nextGroupId } = useNextGroupId();
-  
-  const groupIds = useMemo(() => {
-    if (!nextGroupId) return [];
-    return Array.from({ length: Number(nextGroupId) }, (_, i) => BigInt(i));
-  }, [nextGroupId]);
-
-  const userGroups = groupIds.filter(groupId => {
-    const { isParticipant } = useUserParticipation(groupId, userAddress);
-    return isParticipant;
-  });
-
-  return {
-    userGroups,
-    totalGroups: groupIds.length,
-  };
-}
+// Note: useUserGroups hook removed due to React Hooks rules violations
+// Cannot call hooks inside loops or conditionally
+// Use manual iteration with useGetParticipant instead
 
 // Export all types and utilities
 export { contractConfig };

@@ -1,8 +1,4 @@
-import { Card } from "./ui/card";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Switch } from "./ui/switch";
 import {
@@ -20,12 +16,12 @@ import {
 } from "lucide-react";
 
 interface SessionBookingScreenProps {
-  onBack: () => void;
+  _onBack: () => void;
   onJoinSession: () => void;
 }
 
 export function SessionBookingScreen({
-  onBack,
+  _onBack,
   onJoinSession,
 }: SessionBookingScreenProps) {
   const sessions = [

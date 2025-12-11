@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useMiniApp } from "@neynar/react";
 import { Button } from "../button";
 import { sendMiniAppNotification } from "../../../lib/notifs";
 
@@ -48,12 +47,38 @@ interface SharedTimerComponentProps {
  * ```
  */
 export function SharedTimerComponent({ session, onComplete, onPause }: SharedTimerComponentProps) {
-  const { context } = useMiniApp();
 
   // --- State ---
   const [timeLeft, setTimeLeft] = useState<number>(parseInt(session.duration) * 60); // in seconds
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [startTime, setStartTime] = useState<Date | null>(null);
+
+  // --- Handlers ---
+  const handleSessionComplete = useCallback(async () => {
+    // Send notifications to all participants
+    await Promise.all(
+      session.participants.map((fid) =>
+        sendMiniAppNotification({
+          fid,
+          title: "Session Completed",
+          body: `Focus session "${session.taskDescription}" has ended.`,
+        })
+      )
+    );
+
+    onComplete?.();
+  }, [session.participants, session.taskDescription, onComplete]);
+
+  const handleStartPause = useCallback(() => {
+    setIsRunning((prev) => {
+      const newRunning = !prev;
+      onPause?.(newRunning);
+      if (newRunning && !startTime) {
+        setStartTime(new Date());
+      }
+      return newRunning;
+    });
+  }, [onPause, startTime]);
 
   // --- Effects ---
   useEffect(() => {
@@ -75,34 +100,7 @@ export function SharedTimerComponent({ session, onComplete, onPause }: SharedTim
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning, timeLeft]);
-
-  // --- Handlers ---
-  const handleStartPause = useCallback(() => {
-    setIsRunning((prev) => {
-      const newRunning = !prev;
-      onPause?.(newRunning);
-      if (newRunning && !startTime) {
-        setStartTime(new Date());
-      }
-      return newRunning;
-    });
-  }, [onPause, startTime]);
-
-  const handleSessionComplete = useCallback(async () => {
-    // Send notifications to all participants
-    await Promise.all(
-      session.participants.map((fid) =>
-        sendMiniAppNotification({
-          fid,
-          title: "Session Completed",
-          body: `Focus session "${session.taskDescription}" has ended.`,
-        })
-      )
-    );
-
-    onComplete?.();
-  }, [session.participants, session.taskDescription, onComplete]);
+  }, [isRunning, timeLeft, handleSessionComplete]);
 
   // --- Calculations ---
   const totalSeconds = parseInt(session.duration) * 60;

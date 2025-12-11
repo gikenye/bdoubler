@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 
     const rewards = await getUserRewards(userId);
     return NextResponse.json(rewards);
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ error: 'Failed to fetch rewards' }, { status: 500 });
   }
 }
